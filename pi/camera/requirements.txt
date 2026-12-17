@@ -3,4 +3,4 @@
 # (or pip install picamera2 when using a venv that can see libcamera).
 
 PyYAML>=6.0.1
-Pillow>=10.0.0
+Pillow>=13.0.0
