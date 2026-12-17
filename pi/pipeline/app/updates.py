@@ -53,6 +53,7 @@ _SYNC_REL_PATHS = (
     "pi/scripts",
     "pi/host/systemd",
     "pi/provision.sh",
+    "hardening",
     "shared",
 )
 
@@ -453,6 +454,7 @@ def apply_from_tarball(
 
         # Refresh unit files if present (idempotent; skip when /etc not writable).
         _install_unit_files(root)
+        _apply_platform_hardening(root)
 
         _systemctl(["daemon-reload"])
         _systemctl(
@@ -612,6 +614,26 @@ def _systemctl(args: list[str]) -> None:
         )
     except (OSError, subprocess.TimeoutExpired):
         pass
+
+
+def _apply_platform_hardening(root: Path) -> None:
+    """SSH/fail2ban drop-ins from tarball (Apply update on the Pi)."""
+    if os.geteuid() != 0:
+        return
+    for script in ("apply-ssh-hardening.sh", "apply-fail2ban.sh"):
+        path = root / "pi" / "scripts" / script
+        if not path.is_file():
+            continue
+        try:
+            subprocess.run(
+                [str(path)],
+                check=False,
+                capture_output=True,
+                text=True,
+                timeout=600,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            pass
 
 
 def _install_unit_files(root: Path) -> None:

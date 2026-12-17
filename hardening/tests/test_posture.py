@@ -140,10 +140,57 @@ def test_captive_redirect_non_root_bind(repo_root: Path) -> None:
     assert "CAP_NET_BIND_SERVICE" in body
 
 
+def test_sshd_password_auth_owner_policy(repo_root: Path) -> None:
+    """Lockout guard: owner uses password SSH; do not ship key-only drop-ins."""
+    sshd99 = _read(repo_root, "hardening/sshd/99-webcam-sshd.conf")
+    assert re.search(r"^\s*PasswordAuthentication\s+yes", sshd99, re.M | re.I)
+    assert re.search(r"^\s*KbdInteractiveAuthentication\s+yes", sshd99, re.M | re.I)
+    assert re.search(r"^\s*MaxAuthTries\s+3", sshd99, re.M)
+    assert re.search(r"^\s*PermitRootLogin\s+no", sshd99, re.M)
+    apply_ssh = _read(repo_root, "pi/scripts/apply-ssh-hardening.sh")
+    assert "99-webcam-key-only.conf" in apply_ssh
+    first_boot = _read(repo_root, "image/first-boot/webcam-image-first-boot.sh")
+    assert "99-webcam-key-only" not in first_boot
+    assert "PasswordAuthentication no" not in first_boot
+
+
 def test_sshd_hardening_drop_in(repo_root: Path) -> None:
     sshd = _read(repo_root, "hardening/sshd/50-webcam-hardening.conf")
-    assert re.search(r"^\s*PermitRootLogin\s+no", sshd, re.M)
     assert "AllowTcpForwarding no" in sshd
+    assert "PasswordAuthentication" not in sshd
+
+
+def test_fail2ban_jail_posture(repo_root: Path) -> None:
+    jail = _read(repo_root, "hardening/fail2ban/jail.d/webcam-local.conf")
+    assert "[sshd]" in jail
+    assert re.search(r"maxretry\s*=\s*5", jail)
+    assert re.search(r"bantime\s*=\s*1h", jail)
+    assert "[recidive]" in jail
+    assert "enabled = true" in jail
+
+
+def test_apply_update_tarball_includes_hardening(repo_root: Path) -> None:
+    updates = _read(repo_root, "pi/pipeline/app/updates.py")
+    assert '"hardening"' in updates or "'hardening'" in updates
+
+
+def test_shipped_tree_never_disables_password_ssh(repo_root: Path) -> None:
+    scan_roots = [
+        repo_root / "pi",
+        repo_root / "image",
+        repo_root / "hardening",
+    ]
+    for base in scan_roots:
+        for path in base.rglob("*"):
+            if not path.is_file() or "__pycache__" in path.parts:
+                continue
+            if path.suffix in {".md", ".jpg", ".png", ".gif", ".ico", ".svg"}:
+                continue
+            if path.name in {"apply-ssh-hardening.sh", "test_posture.py"}:
+                continue
+            text = path.read_text(encoding="utf-8", errors="ignore")
+            assert "PasswordAuthentication no" not in text, f"password SSH disabled in {path.relative_to(repo_root)}"
+            assert "99-webcam-key-only" not in text, f"legacy key-only in {path.relative_to(repo_root)}"
 
 
 def test_unattended_upgrades_example_safe_defaults(repo_root: Path) -> None:
@@ -169,6 +216,7 @@ def test_day2_hardening_scripts_present(repo_root: Path) -> None:
     for rel in (
         "pi/scripts/apply-systemd-hardening.sh",
         "pi/scripts/apply-unattended-upgrades.sh",
+        "pi/scripts/apply-fail2ban.sh",
         "scripts/worker-smoke.sh",
     ):
         path = repo_root / rel

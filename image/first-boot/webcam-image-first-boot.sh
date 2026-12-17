@@ -35,20 +35,7 @@ if [[ -f "$CRED_LIB" ]]; then
     echo "${SSH_USER}:${SSH_PASS}" | chpasswd
     echo "$(date -Is) set unique password for user ${SSH_USER} (see webcam-setup.txt)"
   fi
-  # Prefer key-only SSH when Imager (or the user) installed an authorized_keys file.
-  auth_keys="/home/${SSH_USER}/.ssh/authorized_keys"
-  if [[ -s "$auth_keys" ]]; then
-    mkdir -p /etc/ssh/sshd_config.d
-    cat >/etc/ssh/sshd_config.d/99-webcam-key-only.conf <<'EOF'
-# DIY image: Imager SSH public key present — disable password auth (CRA default).
-PasswordAuthentication no
-KbdInteractiveAuthentication no
-EOF
-    systemctl reload ssh 2>/dev/null || systemctl reload sshd 2>/dev/null || true
-    echo "$(date -Is) PasswordAuthentication no (authorized_keys present)"
-  else
-    echo "$(date -Is) no authorized_keys yet — password SSH kept for emergency (unique; on boot card)"
-  fi
+  echo "$(date -Is) SSH password policy applied later via apply-ssh-hardening.sh (owner uses password login)"
 else
   echo "WARN: missing $CRED_LIB — skipping unique credential rotation" >&2
 fi

@@ -20,8 +20,9 @@ sudo "$ROOT/pi/scripts/install-setup-ap.sh"
 echo "==> overnight DIY update check timer (opt-in in LAN UI; default off)"
 sudo "$ROOT/pi/scripts/install-update-check.sh"
 
-echo "==> SSH + sysctl hardening drop-ins"
+echo "==> SSH + fail2ban + sysctl hardening"
 sudo "$ROOT/pi/scripts/apply-ssh-hardening.sh"
+sudo "$ROOT/pi/scripts/apply-fail2ban.sh"
 sudo "$ROOT/pi/scripts/apply-sysctl-hardening.sh"
 
 echo "==> refresh systemd unit hardening"

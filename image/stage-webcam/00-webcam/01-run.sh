@@ -67,6 +67,7 @@ chmod +x /opt/home-webcam-pipeline/pi/scripts/*.sh \
   /opt/home-webcam-pipeline/pi/scripts/webcam-captive-redirect.py \
   /opt/home-webcam-pipeline/pi/scripts/webcam-device-credentials.sh \
   /opt/home-webcam-pipeline/pi/scripts/apply-ssh-hardening.sh \
+  /opt/home-webcam-pipeline/pi/scripts/apply-fail2ban.sh \
   /opt/home-webcam-pipeline/pi/scripts/apply-sysctl-hardening.sh \
   /usr/local/sbin/webcam-image-first-boot.sh
 systemctl enable ssh

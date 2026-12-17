@@ -17,6 +17,9 @@ if [[ ! -d "$SRC" ]]; then
 fi
 
 install -d -m 755 /etc/ssh/sshd_config.d
+# Legacy DIY image / first-boot key-only drop-in (removed in password-SSH policy).
+rm -f /etc/ssh/sshd_config.d/99-webcam-key-only.conf
+
 for f in "$SRC"/*.conf; do
   [[ -f "$f" ]] || continue
   install -m 644 "$f" "/etc/ssh/sshd_config.d/$(basename "$f")"

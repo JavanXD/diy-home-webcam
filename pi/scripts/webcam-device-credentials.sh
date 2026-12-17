@@ -93,8 +93,7 @@ SSID=${ssid}
 PASSWORD=${ap_pass}
 SETUP_URL=http://${gateway}:8090/setup/ui
 
-# SSH (user ${ssh_user}). Prefer an Imager SSH public key; password auth may be
-# disabled when authorized_keys is present.
+# SSH (user ${ssh_user}). Password login is the owner default; Imager keys optional.
 SSH_USER=${ssh_user}
 EOF
 )

@@ -10,11 +10,16 @@ Infrastructure and runtime hardening for **diy-home-webcam** (not browser CSP / 
 | `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, address families, caps | applied | `hardening/tests/test_posture.py::test_systemd_units_hardening_directives`, `test_captive_redirect_non_root_bind` |
 | Day-2 unit refresh without full reprovision | applied | `pi/scripts/apply-systemd-hardening.sh` + posture `test_day2_hardening_scripts_present` |
 
-## Raspberry Pi — OpenSSH / nginx / sysctl / secrets / polkit
+## Raspberry Pi — OpenSSH / fail2ban / nginx / sysctl / secrets / polkit
 
 | Setting | Status | Tests |
 |---------|--------|-------|
-| SSH drop-in (`PermitRootLogin no`, no forwarding) | applied | `test_sshd_hardening_drop_in` |
+| Password SSH (`99-webcam-sshd.conf`: `PasswordAuthentication yes`, `MaxAuthTries 3`, …) | applied | `test_sshd_password_auth_owner_policy`, `test_shipped_tree_never_disables_password_ssh` |
+| Remove legacy `99-webcam-key-only.conf` on install | applied | `apply-ssh-hardening.sh` |
+| fail2ban `sshd` (5 tries / 1h) + `recidive` | applied | `test_fail2ban_jail_posture`, `apply-fail2ban.sh` (provision + Apply update) |
+| SSH forwarding/crypto baseline (`50-webcam-hardening.conf`) | applied | `test_sshd_hardening_drop_in` |
+| Imager SSH public key **only** (disable password) | **proposed** | Owner uses password login; keys remain optional via `PubkeyAuthentication yes` |
+| `hardening/` in Apply update tarball | applied | `test_apply_update_tarball_includes_hardening`, `test_updates_hardening.py` |
 | nginx `server_tokens off`, TLS 1.2+ | applied | `hardening/nginx`, `pi/host/nginx` (provision) |
 | sysctl network baseline | applied | `apply-sysctl-hardening.sh` |
 | `/etc` env permissions, image has no R2 keys | applied | image stage + `.gitignore` (`test_gitignore_blocks_secrets`) |
