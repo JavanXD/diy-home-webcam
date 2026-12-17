@@ -12,9 +12,8 @@ on:
   release:
     types: [published]
 
-# Release attach needs contents:write; dispatch-only runs stay read-only.
 permissions:
-  contents: ${{ github.event_name == 'release' && 'write' || 'read' }}
+  contents: read
 
 concurrency:
   group: build-pi-image
@@ -26,7 +25,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     permissions:
-      contents: ${{ github.event_name == 'release' && 'write' || 'read' }}
+      contents: read
       actions: write
     steps:
       - name: Checkout
@@ -88,8 +87,26 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  release:
+    name: Attach image to release
+    needs: build
+    if: github.event_name == 'release'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: home-webcam-pi-image
+          path: artifact
+      - name: Locate downloaded image
+        id: artifact
+        run: |
+          set -euo pipefail
+          img="$(find artifact -type f \( -name '*.img.xz' -o -name '*.img' \) | head -n1)"
+          test -n "$img"
+          echo "path=$img" >> "$GITHUB_OUTPUT"
       - name: Attach image to release
-        if: github.event_name == 'release'
         uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
         with:
           files: ${{ steps.artifact.outputs.path }}
