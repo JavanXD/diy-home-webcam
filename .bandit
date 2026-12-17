@@ -13,8 +13,6 @@ skips:
   - B607
   # assert used in tests only when scanned; keep quiet if any slip in.
   - B101
-  # Pipeline metrics poll fixed local/LAN /health URLs (system_ops._fetch_json), not arbitrary user URLs.
-  - B310
 
 exclude_dirs:
   - tests

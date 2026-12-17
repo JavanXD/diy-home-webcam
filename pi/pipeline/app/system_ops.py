@@ -583,6 +583,9 @@ def health_url_from_source(source_url: str | None, health_url: str | None = None
 
 def _fetch_json(url: str, *, timeout: float = _TIMING_HTTP_TIMEOUT) -> dict[str, Any] | None:
     try:
+        parsed = urlparse(url)
+        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+            return None
         req = urllib.request.Request(
             url,
             headers={"Accept": "application/json", "User-Agent": "webcam-pipeline-metrics/1"},

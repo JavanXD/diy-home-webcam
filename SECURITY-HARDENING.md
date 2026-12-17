@@ -1,114 +1,72 @@
 # Security hardening inventory
 
-Infrastructure and runtime hardening for **diy-home-webcam** (not browser CSP / security headers policy — those stay in `webhosting/site/_headers` for the static site only). Status: **applied** = in repo and installed by provision/first-boot or CI; **proposed** = documented but needs operator decision or manual step; **n/a** = not used in this project.
+Infrastructure and runtime hardening for **diy-home-webcam** (not browser CSP / security headers policy — those stay in `webhosting/site/_headers` for the static site only). Status: **applied** | **proposed** | **n/a**. **Tests** name the guard (CI unless noted).
 
 ## Raspberry Pi — systemd (`webcam` user)
 
-| Setting | Status | Notes |
+| Setting | Status | Tests |
 |---------|--------|-------|
-| `User=webcam` / dedicated system user | applied | `pi/*/scripts/provision.sh` |
-| `NoNewPrivileges=true` | applied | camera, pipeline, stream, update-check |
-| `ProtectSystem=strict` + `ProtectHome=true` | applied | all long-running app units |
-| `PrivateTmp=true` | applied | app units |
-| `RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6` | applied | app units |
-| `CapabilityBoundingSet=` (empty) | applied | camera, pipeline, stream, update-check |
-| `LockPersonality`, `RestrictRealtime`, `RestrictSUIDSGID`, `RestrictNamespaces` | applied | camera, pipeline, stream |
-| `PrivateDevices=true` | applied | pipeline, stream; **false** on camera (libcamera) |
-| `ReadWritePaths=…` least privilege | applied | per-service in `pi/*/systemd/*.service` |
-| `AmbientCapabilities=CAP_NET_BIND_SERVICE` for captive redirect | applied | `webcam-captive-redirect.service` as `webcam` (not root on :80) |
-| `ProtectSystem` on update-apply (root oneshot) | applied | narrow `ReadWritePaths` only |
+| `User=webcam` / dedicated system user | applied | provision scripts |
+| `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, address families, caps | applied | `hardening/tests/test_posture.py::test_systemd_units_hardening_directives`, `test_captive_redirect_non_root_bind` |
+| Day-2 unit refresh without full reprovision | applied | `pi/scripts/apply-systemd-hardening.sh` + posture `test_day2_hardening_scripts_present` |
 
-## Raspberry Pi — OpenSSH
+## Raspberry Pi — OpenSSH / nginx / sysctl / secrets / polkit
 
-| Setting | Status | Notes |
+| Setting | Status | Tests |
 |---------|--------|-------|
-| Per-device AP + SSH passwords | applied | `webcam-device-credentials.sh`, first-boot |
-| Key-only SSH when Imager keys present | applied | `99-webcam-key-only.conf` in first-boot |
-| `PermitRootLogin no`, no forwarding, max auth tries | applied | `hardening/sshd/50-webcam-hardening.conf` via `apply-ssh-hardening.sh` |
+| SSH drop-in (`PermitRootLogin no`, no forwarding) | applied | `test_sshd_hardening_drop_in` |
+| nginx `server_tokens off`, TLS 1.2+ | applied | `hardening/nginx`, `pi/host/nginx` (provision) |
+| sysctl network baseline | applied | `apply-sysctl-hardening.sh` |
+| `/etc` env permissions, image has no R2 keys | applied | image stage + `.gitignore` (`test_gitignore_blocks_secrets`) |
+| polkit allowlists | applied | `pi/pipeline/systemd/50-webcam-*.rules` |
 
-## Raspberry Pi — nginx (LAN redirect)
+## Python runtime (Pi)
 
-| Setting | Status | Notes |
+| Setting | Status | Tests |
 |---------|--------|-------|
-| `server_tokens off` | applied | `hardening/nginx/security.conf` |
-| TLS 1.2+ only, cipher suite | applied | `pi/host/nginx/webcam-port-redirect.conf` |
-| Self-signed LAN cert | applied | `apply-http-redirect.sh` |
-
-## Raspberry Pi — kernel/network
-
-| Setting | Status | Notes |
-|---------|--------|-------|
-| `rp_filter`, ignore redirects, `tcp_syncookies` | applied | `hardening/sysctl/99-webcam-network.conf` via `apply-sysctl-hardening.sh` |
-
-## Raspberry Pi — secrets on disk
-
-| Setting | Status | Notes |
-|---------|--------|-------|
-| `/etc/webcam-pipeline/env` mode 600/640 root:webcam | applied | provision + image stage |
-| No R2 keys in image | applied | `image/stage-webcam/00-webcam/01-run.sh` |
-| `.gitignore` for env, keys, r2.env | applied | repo root |
-
-## Raspberry Pi — polkit
-
-| Setting | Status | Notes |
-|---------|--------|-------|
-| Allowlist reboot / Wi‑Fi / service restart for `webcam` | applied | `pi/pipeline/systemd/50-webcam-*.rules` |
-
-## Python runtime (Pi services)
-
-| Setting | Status | Notes |
-|---------|--------|-------|
-| `PYTHONDONTWRITEBYTECODE=1` | applied | systemd units |
-| `subprocess` without `shell=True` | applied | code + Bandit skips documented in `.bandit` |
-| venv deps pinned in `requirements.txt` | applied | Dependabot pip ecosystems |
+| `PYTHONDONTWRITEBYTECODE=1` | applied | systemd units in posture test |
+| `_fetch_json` http(s) only (LAN health metrics) | applied | `pi/pipeline/tests/test_fetch_json_hardening.py` + Bandit (no B310 skip) |
 
 ## Cloudflare Worker (`webhosting/`)
 
-| Setting | Status | Notes |
+| Setting | Status | Tests |
 |---------|--------|-------|
-| `workers_dev: false`, `preview_urls: false` | applied | `wrangler.jsonc` |
-| R2 binding only (no KV secrets in vars) | applied | use `wrangler secret` for any future tokens |
-| `limits.cpu_ms: 50` | applied | Free-tier pin |
-| `observability.enabled` + `redact_query_string` | applied | wrangler |
-| `assets.run_worker_first` for live + SEO paths | applied | matches `worker/src/index.ts` |
-| `compatibility_date` pinned | applied | `2026-09-01` |
-| Live deploy from CI | n/a | **Manual:** `cd webhosting && npx wrangler deploy` with operator credentials |
-| Zone WAF / Bot Fight / AI crawler policy | proposed | Per-zone baseline on Cloudflare dashboard (see operator `cloudflare-baseline` skill); not in this repo |
+| `workers_dev` / `preview_urls` false | applied | `test_wrangler_workers_dev_and_preview_off` |
+| `limits.cpu_ms` 50, `subrequests` 16 | applied | `test_wrangler_limits_and_observability` |
+| `observability` + `redact_query_string` | applied | same |
+| `run_worker_first` live + SEO paths | applied | `test_wrangler_run_worker_first_and_no_plaintext_vars` |
+| No secrets in `vars` | applied | same |
+| CI deploy + live smoke | applied (gated) | `.github/workflows/deploy-worker.yml` — runs only if `CLOUDFLARE_API_TOKEN` secret set; curl via `scripts/worker-smoke.sh` |
+| Zone WAF / Bot Fight / AI crawler (dashboard) | **proposed** | Not in repo; `robots.txt` Allow `/` guarded by `test_robots_allows_crawlers_and_ai` + worker smoke |
 
 ## GitHub Actions
 
-| Setting | Status | Notes |
+| Setting | Status | Tests |
 |---------|--------|-------|
-| Top-level `permissions: contents: read` | applied | `ci.yml` |
-| Job-level least privilege | applied | `build-pi-image` uses conditional `contents: write` on release only |
-| Third-party actions pinned to commit SHA | applied | both workflows |
-| `persist-credentials: false` on checkout | applied | both workflows |
-| No `pull_request_target` | n/a | not used |
-| gitleaks, bandit, pip-audit, shellcheck, actionlint, npm audit | applied | `ci.yml` security job |
-| `wrangler deploy --dry-run` | applied | security job |
-| Dependabot (`pip`, `npm`, `github-actions`) | applied | `.github/dependabot.yml` |
+| `permissions: contents: read`, SHA-pinned `uses@`, no `pull_request_target` | applied | `test_workflows_pin_actions_to_sha`, `test_workflows_least_privilege_and_no_credential_persist` |
+| `persist-credentials: false` | applied | same + deploy workflow posture |
+| Scanners + `wrangler deploy --dry-run` | applied | `ci.yml` security job |
+| Dependabot | applied | `.github/dependabot.yml` |
 
 ## pi-gen / Docker image build
 
-| Setting | Status | Notes |
+| Setting | Status | Tests |
 |---------|--------|-------|
-| pi-gen git ref pinned (`bookworm-arm64`) | applied | `image/build-with-pi-gen.sh` |
-| No secrets in image config | applied | `image/config` |
-| Non-root in pi-gen container | proposed | Upstream pi-gen `build-docker.sh` runs privileged; operator hardening is host Docker policy |
-| Image digest pin for base OS | n/a | pi-gen pulls RPi OS per `RELEASE=bookworm` at build time |
+| pi-gen ref pinned `bookworm-arm64` | applied | `test_pigen_ref_pinned_not_master` |
+| Non-root pi-gen Docker build | **proposed** | Upstream `build-docker.sh` requires privileged Docker on the builder host |
+| OS image digest pin | **n/a** | pi-gen pulls Bookworm at build time |
 
-## Optional operator steps (proposed)
+## Operator-only (remain proposed)
 
-| Setting | Status | Notes |
-|---------|--------|-------|
-| `unattended-upgrades` for Debian security | proposed | Copy `hardening/apt/unattended-upgrades.example` — may reboot; not enabled by default |
-| Re-flash / SSH deploy to apply new units on running Pis | proposed | Existing Pis need `provision.sh` or service unit sync + `daemon-reload` |
-| Rotate R2 keys | proposed | Operator decision if exposure suspected |
-| Disable setup AP forever | applied | `/etc/webcam-pipeline/setup-ap.disabled` (documented in `docs/diy/SECURITY.md`) |
+| Item | Why | Tests |
+|------|-----|-------|
+| `unattended-upgrades` on a running Pi | Reboot/apt policy — opt-in via `/etc/webcam-pipeline/unattended-upgrades.enable` | `apply-unattended-upgrades.sh`, `test_unattended_upgrades_example_safe_defaults` |
+| Re-flash / SSH `provision.sh` on old Pis | Physical/SSH access required | `apply-systemd-hardening.sh` reduces need to full reprovision |
+| Rotate R2 keys | Secret rotation decision | n/a |
+| `CLOUDFLARE_*` GitHub secrets | Not visible to CI bot; deploy skips until you add them | `deploy-worker` gate step logs skip |
 
 ## Verification
 
-- Local: `make test`, `./scripts/smoke-local.sh`, `cd webhosting && npm ci && npx wrangler deploy --dry-run`
-- CI: `.github/workflows/ci.yml` on push to `main`
-- Live Worker: operator deploy + `curl` production URL from your `wrangler.jsonc` route (template uses `webcam.example.com`)
-- Live Pi: LAN `:8080/health`, `:8090/health` after provision (not reachable from this CI environment)
+- Local: `make test`, `python3 -m pytest hardening/tests -q`, `./scripts/smoke-local.sh`, `cd webhosting && npx wrangler deploy --dry-run`
+- CI: `.github/workflows/ci.yml`
+- Deploy: `.github/workflows/deploy-worker.yml` (optional)

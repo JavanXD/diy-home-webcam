@@ -1,0 +1,83 @@
+# Deploy optional public Worker when repo secrets are configured.
+name: Deploy Worker
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "webhosting/**"
+      - "scripts/worker-smoke.sh"
+      - ".github/workflows/deploy-worker.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-worker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: wrangler deploy + smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Require Cloudflare token
+        id: gate
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [[ -z "${CF_TOKEN}" ]]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "CLOUDFLARE_API_TOKEN is not set — skipping deploy (configure in repo secrets to enable)." >&2
+            exit 0
+          fi
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        if: steps.gate.outputs.configured == 'true'
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: webhosting/package-lock.json
+
+      - name: Wrangler deploy
+        if: steps.gate.outputs.configured == 'true'
+        working-directory: webhosting
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npm ci --ignore-scripts
+          npx wrangler deploy
+
+      - name: Live smoke
+        if: steps.gate.outputs.configured == 'true'
+        env:
+          SMOKE_BASE: ${{ vars.WORKER_SMOKE_URL }}
+        run: |
+          set -euo pipefail
+          chmod +x scripts/worker-smoke.sh
+          host="$(python3 -c "
+          import json, re
+          from pathlib import Path
+          raw = re.sub(r'//[^\n]*', '', Path('webhosting/wrangler.jsonc').read_text(encoding='utf-8'))
+          for r in json.loads(raw).get('routes') or []:
+              if isinstance(r, dict) and r.get('custom_domain'):
+                  print(r.get('pattern', ''))
+                  break
+          ")"
+          if [[ -n "${SMOKE_BASE:-}" ]]; then
+            ./scripts/worker-smoke.sh "$SMOKE_BASE"
+          elif [[ -n "$host" && "$host" != *example.com* ]]; then
+            ./scripts/worker-smoke.sh "https://${host}"
+          else
+            echo "skip live curl smoke (set vars.WORKER_SMOKE_URL or use non-template wrangler route)"
+          fi

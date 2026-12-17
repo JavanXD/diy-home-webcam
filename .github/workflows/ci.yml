@@ -188,6 +188,12 @@ jobs:
           cache: npm
           cache-dependency-path: webhosting/package-lock.json
 
+      - name: Hardening posture tests
+        run: |
+          python -m pip install -q pytest
+          python -m pytest hardening/tests -q
+          python -m pytest pi/pipeline/tests/test_fetch_json_hardening.py -q
+
       - name: npm audit + wrangler dry-run (webhosting)
         working-directory: webhosting
         run: |

@@ -24,6 +24,12 @@ echo "==> SSH + sysctl hardening drop-ins"
 sudo "$ROOT/pi/scripts/apply-ssh-hardening.sh"
 sudo "$ROOT/pi/scripts/apply-sysctl-hardening.sh"
 
+echo "==> refresh systemd unit hardening"
+sudo "$ROOT/pi/scripts/apply-systemd-hardening.sh"
+
+echo "==> optional unattended-upgrades (opt-in file)"
+sudo "$ROOT/pi/scripts/apply-unattended-upgrades.sh" || true
+
 echo "==> Pi ready: :8080 capture, :8090 variants, :8081 LAN MJPEG Extra."
 echo "    HA stills: examples/homeassistant/webcam.yaml"
 echo "    HA live (go2rtc): examples/homeassistant/go2rtc.yaml + lovelace-live.yaml"

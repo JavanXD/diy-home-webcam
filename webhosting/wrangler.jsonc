@@ -8,7 +8,8 @@
   "preview_urls": false,
   // Cap CPU per request (Free-tier pin; raise only if R2 streaming needs it).
   "limits": {
-    "cpu_ms": 50
+    "cpu_ms": 50,
+    "subrequests": 16
   },
   "observability": {
     "enabled": true,
