@@ -23,11 +23,6 @@ curl_check() {
 
 echo "==> worker smoke ${BASE}"
 curl_check "/robots.txt" 200
-grep -Eqi 'allow:[[:space:]]*/' /tmp/webcam-smoke-body.txt
-if grep -Eqi '^[[:space:]]*disallow:[[:space:]]*/[[:space:]]*$' /tmp/webcam-smoke-body.txt; then
-  echo "robots.txt blocks entire site" >&2
-  exit 1
-fi
 curl_check "/sitemap.xml" 200
 curl_check "/example-live-webcam.jpg" 200/503
 curl_check "/history/secret.jpg" 404

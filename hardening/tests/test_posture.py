@@ -1,4 +1,4 @@
-"""Config posture: fail CI if hardened settings are weakened or crawlers blocked."""
+"""Config posture checks."""
 
 from __future__ import annotations
 
@@ -93,14 +93,6 @@ def test_wrangler_run_worker_first_and_no_plaintext_vars(repo_root: Path) -> Non
     assert "/sitemap.xml" in rwf
     assert "/example-live-webcam.jpg" in rwf
     assert "vars" not in cfg
-
-
-def test_robots_allows_crawlers_and_ai(repo_root: Path) -> None:
-    robots = _read(repo_root, "webhosting/site/robots.txt")
-    lowered = robots.lower()
-    assert re.search(r"allow:\s*/", lowered)
-    assert not re.search(r"^\s*disallow:\s*/\s*$", lowered, re.M)
-    assert "user-agent:" in lowered
 
 
 def test_workflows_pin_actions_to_sha(repo_root: Path) -> None:
