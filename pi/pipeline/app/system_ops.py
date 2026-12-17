@@ -591,7 +591,7 @@ def _fetch_json(url: str, *, timeout: float = _TIMING_HTTP_TIMEOUT) -> dict[str,
             headers={"Accept": "application/json", "User-Agent": "webcam-pipeline-metrics/1"},
             method="GET",
         )
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310 — http(s) allowlist above
             raw = resp.read()
         data = json.loads(raw.decode("utf-8"))
         return data if isinstance(data, dict) else None
