@@ -3,8 +3,17 @@
   "name": "example-webcam",
   "main": "worker/src/index.ts",
   "compatibility_date": "2026-09-01",
+  // No default *.workers.dev or preview URL exposure once a custom domain is wired.
   "workers_dev": false,
   "preview_urls": false,
+  // Cap CPU per request (Free-tier pin; raise only if R2 streaming needs it).
+  "limits": {
+    "cpu_ms": 50
+  },
+  "observability": {
+    "enabled": true,
+    "redact_query_string": true
+  },
   "cache": {
     "enabled": true,
     "cross_version_cache": true
@@ -25,6 +34,12 @@
     "directory": "./site",
     "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
-    "not_found_handling": "404-page"
+    "not_found_handling": "404-page",
+  // Worker handles live JPEG, SEO files, and blocks /history|/original before assets.
+    "run_worker_first": [
+      "/robots.txt",
+      "/sitemap.xml",
+      "/example-live-webcam.jpg"
+    ]
   }
 }

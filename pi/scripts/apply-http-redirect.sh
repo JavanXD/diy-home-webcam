@@ -45,6 +45,11 @@ fi
 # Drop Debian default site so we own :80/:443
 rm -f /etc/nginx/sites-enabled/default
 
+NGINX_HARDEN="${ROOT}/hardening/nginx/security.conf"
+if [[ -f "$NGINX_HARDEN" ]]; then
+  install -m 644 "$NGINX_HARDEN" /etc/nginx/conf.d/webcam-security.conf
+fi
+
 install -m 644 "$CONF_SRC" "/etc/nginx/sites-available/${SITE_NAME}"
 # Ensure port in deployed config matches desired.env (sed if different from shipped 8080)
 if [[ "$REDIRECT_TO_PORT" != "8080" ]]; then

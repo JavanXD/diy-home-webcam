@@ -12,8 +12,9 @@ on:
   release:
     types: [published]
 
+# Release attach needs contents:write; dispatch-only runs stay read-only.
 permissions:
-  contents: write
+  contents: ${{ github.event_name == 'release' && 'write' || 'read' }}
 
 concurrency:
   group: build-pi-image
@@ -24,9 +25,14 @@ jobs:
     name: pi-gen Lite image
     runs-on: ubuntu-24.04
     timeout-minutes: 180
+    permissions:
+      contents: ${{ github.event_name == 'release' && 'write' || 'read' }}
+      actions: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Free disk space
         run: |
@@ -43,10 +49,10 @@ jobs:
           ls -l /proc/sys/fs/binfmt_misc/qemu-aarch64* 2>/dev/null || true
 
       - name: Cache pi-gen work
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: image/pi-gen/work
-          key: pigen-work-${{ runner.os }}-${{ hashFiles('image/config', 'image/stage-webcam/**', 'pi/host/setup-ap.env') }}
+          key: pigen-work-${{ runner.os }}-${{ hashFiles('image/config', 'image/stage-webcam/**', 'pi/host/setup-ap.env', 'hardening/**') }}
           restore-keys: |
             pigen-work-${{ runner.os }}-
 
@@ -55,7 +61,9 @@ jobs:
           chmod +x image/build-with-pi-gen.sh \
             image/stage-webcam/prerun.sh \
             image/stage-webcam/00-webcam/01-run.sh \
-            image/first-boot/webcam-image-first-boot.sh
+            image/first-boot/webcam-image-first-boot.sh \
+            pi/scripts/apply-ssh-hardening.sh \
+            pi/scripts/apply-sysctl-hardening.sh
           ./image/build-with-pi-gen.sh
 
       - name: Locate artifact
@@ -73,7 +81,7 @@ jobs:
           ls -lh "$img"
 
       - name: Upload image artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: home-webcam-pi-image
           path: ${{ steps.artifact.outputs.path }}
@@ -82,7 +90,7 @@ jobs:
 
       - name: Attach image to release
         if: github.event_name == 'release'
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
         with:
           files: ${{ steps.artifact.outputs.path }}
         env:

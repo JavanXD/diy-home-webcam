@@ -10,9 +10,19 @@ User=webcam
 Group=webcam
 Environment=INSTALL_ROOT=/opt/home-webcam-pipeline
 ExecStart=/opt/home-webcam-pipeline/pi/scripts/webcam-update-check.sh
+Environment=PYTHONDONTWRITEBYTECODE=1
 Nice=10
 IOSchedulingClass=best-effort
 IOSchedulingPriority=7
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/webcam-pipeline /opt/home-webcam-pipeline
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+LockPersonality=true
 
 [Install]
 WantedBy=multi-user.target

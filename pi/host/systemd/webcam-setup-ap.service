@@ -14,6 +14,14 @@ EnvironmentFile=-/etc/webcam-setup-ap.env
 ExecStart=/opt/home-webcam-pipeline/pi/scripts/webcam-setup-ap.sh ensure
 ExecStop=/opt/home-webcam-pipeline/pi/scripts/webcam-setup-ap.sh stop
 TimeoutStartSec=120
+# oneshot runs nmcli as root — keep network privs, sandbox filesystem.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/etc/NetworkManager /var/lib/NetworkManager /run/NetworkManager /var/lib/webcam-pipeline /boot/firmware
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictRealtime=true
 
 [Install]
 WantedBy=multi-user.target

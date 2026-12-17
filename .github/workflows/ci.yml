@@ -8,13 +8,15 @@ on:
       - "cameras/**"
       - "shared/**"
       - "image/**"
-      - "webhosting/package.json"
-      - "webhosting/package-lock.json"
+      - "hardening/**"
+      - "webhosting/**"
       - ".github/workflows/**"
       - ".github/gitleaks.toml"
+      - ".github/dependabot.yml"
       - ".bandit"
       - ".shellcheckrc"
       - "SECURITY.md"
+      - "SECURITY-HARDENING.md"
       - "docs/diy/SECURITY.md"
   pull_request:
     paths:
@@ -23,16 +25,19 @@ on:
       - "cameras/**"
       - "shared/**"
       - "image/**"
-      - "webhosting/package.json"
-      - "webhosting/package-lock.json"
+      - "hardening/**"
+      - "webhosting/**"
       - ".github/workflows/**"
       - ".github/gitleaks.toml"
+      - ".github/dependabot.yml"
       - ".bandit"
       - ".shellcheckrc"
       - "SECURITY.md"
+      - "SECURITY-HARDENING.md"
       - "docs/diy/SECURITY.md"
   workflow_dispatch:
 
+# Default least privilege; jobs may narrow further.
 permissions:
   contents: read
 
@@ -45,9 +50,13 @@ jobs:
     name: Pi camera tests
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
       - name: Install and test
@@ -61,9 +70,13 @@ jobs:
     name: Pi pipeline + timelapse
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
       - name: Seed cameras/example from examples (no private/ on CI)
@@ -116,10 +129,13 @@ jobs:
     name: Security scanners
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Install gitleaks + actionlint + shellcheck
         env:
@@ -142,12 +158,12 @@ jobs:
       - name: ShellCheck
         run: |
           set -euo pipefail
-          find image pi/scripts pi/camera/scripts pi/pipeline/scripts scripts \
+          find image pi/scripts pi/camera/scripts pi/pipeline/scripts pi/stream/scripts scripts \
             -type f -name '*.sh' -print0 \
             | xargs -0 -r shellcheck -S warning
           shellcheck -S warning pi/provision.sh
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
 
@@ -164,15 +180,17 @@ jobs:
           python -m pip install -q pip-audit
           pip-audit -r pi/camera/requirements.txt
           pip-audit -r pi/pipeline/requirements.txt
+          pip-audit -r pi/stream/requirements.txt
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: webhosting/package-lock.json
 
-      - name: npm audit (webhosting)
+      - name: npm audit + wrangler dry-run (webhosting)
         working-directory: webhosting
         run: |
           npm ci --ignore-scripts
           npm audit --audit-level=high
+          npx wrangler deploy --dry-run

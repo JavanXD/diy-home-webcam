@@ -11,6 +11,14 @@ Environment=INSTALL_ROOT=/opt/home-webcam-pipeline
 ExecStart=/opt/home-webcam-pipeline/pi/scripts/webcam-update-apply.sh
 TimeoutStartSec=15min
 Nice=5
+# Still root for systemctl + file ownership, but limit kernel attack surface.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/opt/home-webcam-pipeline /var/lib/webcam-pipeline /etc/webcam-pipeline /etc/webcam-camera /etc/webcam-stream
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictRealtime=true
 
 [Install]
 WantedBy=multi-user.target

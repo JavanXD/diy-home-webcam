@@ -1,0 +1,30 @@
+# Dependabot: keep supply chain current (security patches land via version bumps + CI scanners).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]
+
+  - package-ecosystem: pip
+    directory: /pi/camera
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: pip
+    directory: /pi/pipeline
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: pip
+    directory: /pi/stream
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: npm
+    directory: /webhosting
+    schedule:
+      interval: weekly

@@ -20,6 +20,10 @@ sudo "$ROOT/pi/scripts/install-setup-ap.sh"
 echo "==> overnight DIY update check timer (opt-in in LAN UI; default off)"
 sudo "$ROOT/pi/scripts/install-update-check.sh"
 
+echo "==> SSH + sysctl hardening drop-ins"
+sudo "$ROOT/pi/scripts/apply-ssh-hardening.sh"
+sudo "$ROOT/pi/scripts/apply-sysctl-hardening.sh"
+
 echo "==> Pi ready: :8080 capture, :8090 variants, :8081 LAN MJPEG Extra."
 echo "    HA stills: examples/homeassistant/webcam.yaml"
 echo "    HA live (go2rtc): examples/homeassistant/go2rtc.yaml + lovelace-live.yaml"
