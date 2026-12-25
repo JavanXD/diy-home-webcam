@@ -1,10 +1,13 @@
 name: Dependabot Auto-Merge
 
-# Runs once when a check suite completes on an open Dependabot PR branch and
-# calls the hardened shared zero-polling auto-merge workflow.
+# Runs once when one of this repository's pull-request CI workflows completes
+# and calls the hardened shared zero-polling auto-merge workflow.
+# workflow_run is used because GitHub does not deliver check_suite events for
+# check suites created by GitHub Actions itself.
 
 on:
-  check_suite:
+  workflow_run:
+    workflows: ["CI"]
     types: [completed]
 
 # Least privilege by default; only the auto-merge job gets write access.
@@ -13,11 +16,14 @@ permissions:
 
 jobs:
   auto-merge:
-    if: github.event.check_suite.conclusion == 'success' && startsWith(github.event.check_suite.head_branch, 'dependabot/') && github.event.check_suite.pull_requests[0].number != null
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/')
     permissions:
       contents: write
       pull-requests: write
       checks: read
-    uses: JavanXD/.github/.github/workflows/dependabot-auto-merge.yml@4243a32894d94cbdd5934fa0c5cf39a752045c6d # main
+    uses: JavanXD/.github/.github/workflows/dependabot-auto-merge.yml@0e047df9a617ae36ebefecb3fbc7cd2c2f74277c # main
     with:
-      head_sha: ${{ github.event.check_suite.head_sha }}
+      head_sha: ${{ github.event.workflow_run.head_sha }}
