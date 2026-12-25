@@ -24,6 +24,7 @@ jobs:
       contents: write
       pull-requests: write
       checks: read
-    uses: JavanXD/.github/.github/workflows/dependabot-auto-merge.yml@0e047df9a617ae36ebefecb3fbc7cd2c2f74277c # main
+      statuses: read
+    uses: JavanXD/.github/.github/workflows/dependabot-auto-merge.yml@328fb2a430e09bddcdc56d0130c8eb95aef54758 # main
     with:
       head_sha: ${{ github.event.workflow_run.head_sha }}
