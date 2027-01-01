@@ -7,7 +7,7 @@ import sys
 import threading
 import urllib.error
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -131,16 +131,20 @@ def test_timelapse_page_lists_a_day_and_does_not_upload(tmp_path: Path):
         encoding="utf-8",
     )
     (cam / "variants").mkdir()
+    # Use recent days so the 90-day retention set below does not prune them.
+    today = datetime.now(ZoneInfo("Europe/Berlin")).date()
+    day_a = (today - timedelta(days=2)).isoformat()
+    day_b = (today - timedelta(days=1)).isoformat()
     archive = TimelapseArchive(
         tmp_path / "data" / "shed" / "timelapse",
         timezone="Europe/Berlin",
     )
-    day = archive.frames / "2026-10-01"
+    day = archive.frames / day_a
     _jpeg(day / "080000.jpg", (8, 8, 8))
     _jpeg(day / "080200.jpg", (9, 9, 9))
     archive.exports.mkdir(parents=True, exist_ok=True)
-    (archive.exports / "2026-10-01.gif").write_bytes(b"GIF89a" + b"\x00" * 20)
-    (archive.exports / "2026-10-01.gif.stamp").write_text(
+    (archive.exports / (day_a + ".gif")).write_bytes(b"GIF89a" + b"\x00" * 20)
+    (archive.exports / (day_a + ".gif.stamp")).write_text(
         f"2:080200.jpg:{(day / '080200.jpg').stat().st_size}", encoding="utf-8"
     )
     state = PipelineState(version="test", config={"cameras": ["shed"]}, repo_root=tmp_path)
@@ -177,7 +181,7 @@ def test_timelapse_page_lists_a_day_and_does_not_upload(tmp_path: Path):
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/timelapse?camera=shed") as resp:
             payload = json.loads(resp.read().decode())
         assert payload["local_only"] is True
-        assert payload["days"][0]["day"] == "2026-10-01"
+        assert payload["days"][0]["day"] == day_a
         assert payload["days"][0]["frames"] == 2
         assert payload["storage"]["max_bytes"] == 40 * 1024**3
         assert payload["storage"]["used_bytes"] > 0
@@ -209,15 +213,15 @@ def test_timelapse_page_lists_a_day_and_does_not_upload(tmp_path: Path):
         assert disk["timelapse"]["max_gb"] == 12
         assert disk["timelapse"]["retention_days"] == 90
         req = urllib.request.Request(
-            f"http://127.0.0.1:{port}/timelapse/2026-10-01/gif?camera=shed&download=1"
+            f"http://127.0.0.1:{port}/timelapse/" + day_a + "/gif?camera=shed&download=1"
         )
         with urllib.request.urlopen(req) as resp:
             assert resp.headers.get("Content-Disposition", "").startswith("attachment;")
-            assert "timelapse-2026-10-01.gif" in (resp.headers.get("Content-Disposition") or "")
+            assert "timelapse-" + day_a + ".gif" in (resp.headers.get("Content-Disposition") or "")
             assert resp.headers.get_content_type() == "image/gif"
         # Delete without confirm is rejected; with confirm removes only that day.
         bad = urllib.request.Request(
-            f"http://127.0.0.1:{port}/timelapse/2026-10-01/delete?camera=shed",
+            f"http://127.0.0.1:{port}/timelapse/" + day_a + "/delete?camera=shed",
             data=b"{}",
             method="POST",
             headers={"Content-Type": "application/json"},
@@ -228,10 +232,10 @@ def test_timelapse_page_lists_a_day_and_does_not_upload(tmp_path: Path):
         except urllib.error.HTTPError as exc:
             assert exc.code == 400
             assert b"confirm" in exc.read()
-        other = archive.frames / "2026-10-02"
+        other = archive.frames / day_b
         _jpeg(other / "090000.jpg", (1, 1, 1))
         good = urllib.request.Request(
-            f"http://127.0.0.1:{port}/timelapse/2026-10-01/delete?camera=shed",
+            f"http://127.0.0.1:{port}/timelapse/" + day_a + "/delete?camera=shed",
             data=json.dumps({"confirm": True}).encode(),
             method="POST",
             headers={"Content-Type": "application/json"},
@@ -239,10 +243,10 @@ def test_timelapse_page_lists_a_day_and_does_not_upload(tmp_path: Path):
         with urllib.request.urlopen(good) as resp:
             deleted = json.loads(resp.read().decode())
         assert deleted["ok"] is True
-        assert deleted["deleted"] == "2026-10-01"
+        assert deleted["deleted"] == day_a
         assert not day.exists()
-        assert not (archive.exports / "2026-10-01.gif").exists()
+        assert not (archive.exports / (day_a + ".gif")).exists()
         assert other.is_dir()
-        assert any(item["day"] == "2026-10-02" for item in deleted["days"])
+        assert any(item["day"] == day_b for item in deleted["days"])
     finally:
         server.shutdown()
